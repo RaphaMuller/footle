@@ -1,17 +1,34 @@
-import { getClubLogo, isBigFiveClub } from "./clubs";
-import { getCountryInfo } from "./countries";
-import { getLeagueLogo } from "./leagues";
+import { DEFAULT_CLUB_LOGO, isBigFiveClub } from "./clubs";
+import { normalizeAssetKey, type AssetMetadataMaps } from "./assets";
 import type { CategoryFeedback, GuessEvaluation, Player } from "./schemas";
 
 const MAX_DISPLAY_CLUBS = 5;
 const GOALS_PARTIAL_MARGIN = 25;
 
-function evaluateNationality(guessed: Player, target: Player): CategoryFeedback {
-  const countryInfo = getCountryInfo(guessed.nationality);
+function resolveClubLogoFromMetadata(clubName: string, metadata?: AssetMetadataMaps): string {
+  const key = normalizeAssetKey(clubName);
+  return metadata?.clubLogos[key] || DEFAULT_CLUB_LOGO;
+}
+
+function resolveLeagueLogoFromMetadata(
+  leagueName: string,
+  metadata?: AssetMetadataMaps
+): string | undefined {
+  const key = normalizeAssetKey(leagueName);
+  return metadata?.leagueLogos[key];
+}
+
+function evaluateNationality(
+  guessed: Player,
+  target: Player,
+  metadata?: AssetMetadataMaps
+): CategoryFeedback {
+  const key = normalizeAssetKey(guessed.nationality);
+  const countryInfo = metadata?.countries[key];
   const base = {
     value: guessed.nationality,
-    code: countryInfo.code3,
-    flagUrl: countryInfo.flagUrl
+    code: countryInfo?.code3 || guessed.nationality.slice(0, 3).toUpperCase(),
+    flagUrl: countryInfo?.flagUrl
   };
 
   if (guessed.nationality.toLowerCase() === target.nationality.toLowerCase()) {
@@ -23,7 +40,11 @@ function evaluateNationality(guessed: Player, target: Player): CategoryFeedback 
   return { ...base, status: "INCORRECT" };
 }
 
-function evaluateClubs(guessed: Player, target: Player): CategoryFeedback {
+function evaluateClubs(
+  guessed: Player,
+  target: Player,
+  metadata?: AssetMetadataMaps
+): CategoryFeedback {
   const bigFivePastClubs = (guessed.pastClubs || []).filter(
     (club) => isBigFiveClub(club) && club.toLowerCase() !== guessed.currentClub.toLowerCase()
   );
@@ -32,14 +53,14 @@ function evaluateClubs(guessed: Player, target: Player): CategoryFeedback {
     new Set([guessed.currentClub, ...bigFivePastClubs])
   ).slice(0, MAX_DISPLAY_CLUBS);
 
-  const clubIcons = displayClubs.map((club) => getClubLogo(club));
+  const clubIcons = displayClubs.map((club) => resolveClubLogoFromMetadata(club, metadata));
   const allTargetClubs = Array.from(
     new Set([...(target.pastClubs || []), target.currentClub].filter(Boolean))
   );
 
   const clubItems = displayClubs.map((club) => ({
     name: club,
-    url: getClubLogo(club),
+    url: resolveClubLogoFromMetadata(club, metadata),
     isExact: club.toLowerCase() === target.currentClub.toLowerCase(),
     isMatch: allTargetClubs.some((tClub) => tClub.toLowerCase() === club.toLowerCase())
   }));
@@ -57,8 +78,12 @@ function evaluateClubs(guessed: Player, target: Player): CategoryFeedback {
   return { value: displayClubs, icons: clubIcons, clubItems, status: "INCORRECT" };
 }
 
-function evaluateLeague(guessed: Player, target: Player): CategoryFeedback {
-  const leagueLogoUrl = getLeagueLogo(guessed.league);
+function evaluateLeague(
+  guessed: Player,
+  target: Player,
+  metadata?: AssetMetadataMaps
+): CategoryFeedback {
+  const leagueLogoUrl = resolveLeagueLogoFromMetadata(guessed.league, metadata);
   const isMatch = guessed.league.toLowerCase() === target.league.toLowerCase();
   return {
     value: guessed.league,
@@ -116,7 +141,8 @@ function evaluateCareerGoals(guessed: Player, target: Player): CategoryFeedback 
 export function evaluateGuess(
   guessed: Player,
   target: Player,
-  guessNumber: number
+  guessNumber: number,
+  metadata?: AssetMetadataMaps
 ): GuessEvaluation {
   return {
     id: `${guessed.id}-${guessNumber}-${Date.now()}`,
@@ -129,9 +155,9 @@ export function evaluateGuess(
     },
     isVictory: guessed.id === target.id,
     categories: {
-      nationality: evaluateNationality(guessed, target),
-      currentClub: evaluateClubs(guessed, target),
-      league: evaluateLeague(guessed, target),
+      nationality: evaluateNationality(guessed, target, metadata),
+      currentClub: evaluateClubs(guessed, target, metadata),
+      league: evaluateLeague(guessed, target, metadata),
       position: evaluatePosition(guessed, target),
       age: evaluateAge(guessed, target),
       careerGoals: evaluateCareerGoals(guessed, target)

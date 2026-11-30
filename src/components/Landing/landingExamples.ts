@@ -1,6 +1,6 @@
 import { Player, GuessEvaluation } from "@/lib/schemas";
 import { evaluateGuess } from "@/lib/evaluateGuess";
-import { getLeagueLogo } from "@/lib/leagues";
+import { getStoragePublicUrl, type AssetMetadataMaps } from "@/lib/assets";
 
 export interface LeagueBadgeItem {
   name: string;
@@ -8,31 +8,56 @@ export interface LeagueBadgeItem {
   logoUrl: string;
 }
 
+const DEMO_METADATA: AssetMetadataMaps = {
+  clubLogos: {
+    "manchester city": getStoragePublicUrl("clubs/manchester-city.png"),
+    chelsea: getStoragePublicUrl("clubs/chelsea.png"),
+    "borussia dortmund": getStoragePublicUrl("clubs/borussia-dortmund.png")
+  },
+  leagueLogos: {
+    "premier league": getStoragePublicUrl("leagues/premier-league.png")
+  },
+  countries: {
+    noruega: {
+      code: "no",
+      code3: "NOR",
+      name: "Noruega",
+      flagUrl: getStoragePublicUrl("flags/no.svg")
+    },
+    inglaterra: {
+      code: "gb-eng",
+      code3: "ENG",
+      name: "Inglaterra",
+      flagUrl: getStoragePublicUrl("flags/gb-eng.svg")
+    }
+  }
+};
+
 export const BIG_FIVE_LEAGUES: LeagueBadgeItem[] = [
   {
     name: "Premier League",
     shortName: "Premier",
-    logoUrl: getLeagueLogo("Premier League") || ""
+    logoUrl: getStoragePublicUrl("leagues/premier-league.png")
   },
   {
     name: "La Liga",
     shortName: "La Liga",
-    logoUrl: getLeagueLogo("La Liga") || ""
+    logoUrl: getStoragePublicUrl("leagues/la-liga.png")
   },
   {
     name: "Serie A",
     shortName: "Serie A",
-    logoUrl: getLeagueLogo("Serie A") || ""
+    logoUrl: getStoragePublicUrl("leagues/serie-a.png")
   },
   {
     name: "Bundesliga",
     shortName: "Bundesliga",
-    logoUrl: getLeagueLogo("Bundesliga") || ""
+    logoUrl: getStoragePublicUrl("leagues/bundesliga.png")
   },
   {
     name: "Ligue 1",
     shortName: "Ligue 1",
-    logoUrl: getLeagueLogo("Ligue 1") || ""
+    logoUrl: getStoragePublicUrl("leagues/ligue-1.png")
   }
 ];
 
@@ -56,8 +81,10 @@ export const ERLING_HAALAND_PLAYER: Player = {
     "Molde",
     "Red Bull Salzburg"
   ],
-  photoUrl:
-    "https://commons.wikimedia.org/wiki/Special:FilePath/Erling%20Haaland%20France%20v%20Norway%2026%20June%2026-008.jpg?width=400",
+  photoUrl: getStoragePublicUrl("players/1.jpg"),
+  popularityScore: 100,
+  difficultyTier: 1,
+  isDailyEligible: true,
   isIcon: false,
   gameModes: ["big-five", "all"],
   updatedAt: "2026-10-25"
@@ -77,19 +104,21 @@ export const COLE_PALMER_PLAYER: Player = {
   age: 24,
   careerGoals: 49,
   pastClubs: ["Manchester City", "Chelsea"],
-  photoUrl:
-    "https://commons.wikimedia.org/wiki/Special:FilePath/Cole%20Palmer%202025%20FIFA%20Club%20World%20Cup%20Final.jpg?width=400",
+  photoUrl: getStoragePublicUrl("players/11.jpg"),
+  popularityScore: 65,
+  difficultyTier: 1,
+  isDailyEligible: true,
   isIcon: false,
   gameModes: ["big-five", "all"],
   updatedAt: "2026-10-25"
 };
 
 export const PALMER_DEMO_GUESS: GuessEvaluation = {
-  ...evaluateGuess(COLE_PALMER_PLAYER, ERLING_HAALAND_PLAYER, 2),
+  ...evaluateGuess(COLE_PALMER_PLAYER, ERLING_HAALAND_PLAYER, 2, DEMO_METADATA),
   id: "demo-palmer-02"
 };
 
 export const HAALAND_DEMO_GUESS: GuessEvaluation = {
-  ...evaluateGuess(ERLING_HAALAND_PLAYER, ERLING_HAALAND_PLAYER, 3),
+  ...evaluateGuess(ERLING_HAALAND_PLAYER, ERLING_HAALAND_PLAYER, 3, DEMO_METADATA),
   id: "demo-haaland-03"
 };

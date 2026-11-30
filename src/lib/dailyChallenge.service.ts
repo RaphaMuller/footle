@@ -51,7 +51,13 @@ export async function getDailyPlayer(
     throw new Error(`No eligible players found for mode '${mode}'.`);
   }
 
-  const selected = modePlayers[computeDeterministicIndex(dateStr, mode, modePlayers.length)];
+  const eligible = modePlayers.filter((p) => p.isDailyEligible !== false);
+  const tier1 = eligible.filter((p) => p.difficultyTier === 1);
+  const tier12 = eligible.filter((p) => p.difficultyTier === 1 || p.difficultyTier === 2);
+  const fallbackPool =
+    tier1.length > 0 ? tier1 : tier12.length > 0 ? tier12 : eligible.length > 0 ? eligible : modePlayers;
+
+  const selected = fallbackPool[computeDeterministicIndex(dateStr, mode, fallbackPool.length)];
 
   if (supabaseAdmin) {
     await supabaseAdmin

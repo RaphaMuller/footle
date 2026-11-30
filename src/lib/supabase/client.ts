@@ -31,18 +31,39 @@ export interface DbPlayerRow {
   primary_position: "Goleiro" | "Defensor" | "Meio-campista" | "Atacante";
   positions: string[];
   age: number;
+  birth_date?: string | null;
   career_goals: number;
   past_clubs: string[];
   photo_url: string;
+  popularity_score?: number | null;
+  difficulty_tier?: 1 | 2 | 3 | null;
+  is_daily_eligible?: boolean | null;
   is_icon?: boolean;
   game_modes?: string[];
   updated_at?: string;
+}
+
+function computeAgeFromBirthDate(birthDateIso?: string | null): number | null {
+  if (!birthDateIso) return null;
+  const birth = new Date(birthDateIso);
+  if (Number.isNaN(birth.getTime())) return null;
+  const now = new Date();
+  let age = now.getUTCFullYear() - birth.getUTCFullYear();
+  const monthDiff = now.getUTCMonth() - birth.getUTCMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && now.getUTCDate() < birth.getUTCDate())) {
+    age--;
+  }
+  return age > 0 ? age : null;
 }
 
 /**
  * Converte linha do banco (snake_case) para o objeto Player da aplicação (camelCase)
  */
 export function mapDbRowToPlayer(row: DbPlayerRow): Player {
+  const dynamicAge = computeAgeFromBirthDate(row.birth_date);
+  const rawTier = row.difficulty_tier;
+  const difficultyTier: 1 | 2 | 3 = rawTier === 1 || rawTier === 2 || rawTier === 3 ? rawTier : 2;
+
   return {
     id: Number(row.id),
     externalIds: row.external_ids,
@@ -54,10 +75,14 @@ export function mapDbRowToPlayer(row: DbPlayerRow): Player {
     league: row.league,
     primaryPosition: row.primary_position,
     positions: row.positions || [],
-    age: Number(row.age),
+    age: dynamicAge ?? Number(row.age),
+    birthDate: row.birth_date ?? null,
     careerGoals: Number(row.career_goals || 0),
     pastClubs: row.past_clubs || [],
     photoUrl: row.photo_url,
+    popularityScore: Number(row.popularity_score ?? 0),
+    difficultyTier,
+    isDailyEligible: row.is_daily_eligible ?? true,
     isIcon: Boolean(row.is_icon),
     gameModes: row.game_modes || ["big-five", "all"],
     updatedAt: row.updated_at
@@ -81,9 +106,13 @@ export function mapPlayerToDbRow(player: Player): DbPlayerRow {
     primary_position: player.primaryPosition,
     positions: player.positions,
     age: player.age,
+    birth_date: player.birthDate ?? null,
     career_goals: player.careerGoals,
     past_clubs: player.pastClubs,
     photo_url: player.photoUrl,
+    popularity_score: player.popularityScore ?? 0,
+    difficulty_tier: player.difficultyTier ?? 2,
+    is_daily_eligible: player.isDailyEligible ?? true,
     is_icon: player.isIcon ?? false,
     game_modes: player.gameModes ?? ["big-five", "all"],
     updated_at: player.updatedAt

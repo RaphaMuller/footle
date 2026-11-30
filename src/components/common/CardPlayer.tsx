@@ -33,11 +33,8 @@ const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 const FALLBACK_AVATAR_SVG =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%2394a3b8" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>';
 
-function getOptimizedPhotoUrl(url: string): string {
+function getSafePhotoUrl(url: string): string {
   if (!url || !url.startsWith("https://")) return FALLBACK_AVATAR_SVG;
-  if (url.includes("Special:FilePath") && !url.includes("width=")) {
-    return `${url}${url.includes("?") ? "&" : "?"}width=400`;
-  }
   return url;
 }
 
@@ -60,7 +57,7 @@ export function CardPlayer({
   const reduceMotion = useReducedMotion();
   const photoSizeClass = PLAYER_PHOTO_SIZES[size];
   const nameSizeClass = PLAYER_NAME_SIZES[size];
-  const optimizedPhotoUrl = getOptimizedPhotoUrl(photoUrl);
+  const safePhotoUrl = getSafePhotoUrl(photoUrl);
 
   const nameToneClass =
     colorScheme === "dark" ? "text-slate-950" : "text-ds-ink";
@@ -93,7 +90,7 @@ export function CardPlayer({
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={optimizedPhotoUrl}
+            src={safePhotoUrl}
             alt={name}
             className="w-full h-full object-cover object-top img-gpu-crisp"
             loading="eager"

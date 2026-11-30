@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { attachAttemptCookie, readVerifiedAttemptIds } from "@/lib/attemptChain.service";
 import { getDailyPlayer, getTodayDateString } from "@/lib/dailyChallenge.service";
 import { evaluateGuess } from "@/lib/evaluateGuess";
+import { getCachedAssetMetadata } from "@/lib/metadata.service";
 import { getPlayerById } from "@/lib/players.service";
 import { enforceRateLimit } from "@/lib/rateLimit.service";
 import { GuessInputSchema } from "@/lib/schemas";
@@ -26,9 +27,10 @@ export async function POST(req: NextRequest) {
     const { playerId, guessNumber, mode } = parsed.data;
     const targetDate = getTodayDateString();
 
-    const [guessedPlayer, targetPlayer] = await Promise.all([
+    const [guessedPlayer, targetPlayer, metadata] = await Promise.all([
       getPlayerById(playerId),
-      getDailyPlayer(targetDate, mode)
+      getDailyPlayer(targetDate, mode),
+      getCachedAssetMetadata()
     ]);
 
     if (!guessedPlayer) {
@@ -44,7 +46,7 @@ export async function POST(req: NextRequest) {
       MAX_ATTEMPTS
     );
 
-    const evaluation = evaluateGuess(guessedPlayer, targetPlayer, guessNumber);
+    const evaluation = evaluateGuess(guessedPlayer, targetPlayer, guessNumber, metadata);
     const hasCompletedAllAttempts = updatedChainIds.length >= MAX_ATTEMPTS;
 
     const responseBody =

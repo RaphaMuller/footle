@@ -22,9 +22,13 @@ export const PlayerSchema = z.object({
   primaryPosition: PrimaryPositionEnum,
   positions: z.array(z.string()).min(1),
   age: z.number().int().positive(),
+  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   careerGoals: z.number().int().nonnegative(),
   pastClubs: z.array(z.string()).min(1),
   photoUrl: z.string().url(),
+  popularityScore: z.number().int().nonnegative().optional().default(0),
+  difficultyTier: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional().default(2),
+  isDailyEligible: z.boolean().optional().default(true),
   isIcon: z.boolean().optional().default(false),
   gameModes: z.array(z.string()).optional().default(["big-five", "all"]),
   updatedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()

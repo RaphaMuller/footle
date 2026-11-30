@@ -2,9 +2,14 @@ name: Sync Players Database to Supabase
 
 on:
   schedule:
-    # Executa toda segunda-feira às 06:00 UTC (03:00 BRT)
-    - cron: "0 6 * * 1"
-  workflow_dispatch: # Permite rodar manualmente na aba Actions do GitHub
+    # Executa a cada 5 dias às 06:00 UTC (evita pausa por inatividade no Supabase free)
+    - cron: "0 6 */5 * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Modo a sincronizar (all, big-five, brasileirao, saudi-pro, icons)"
+        required: false
+        default: "all"
 
 jobs:
   sync-players:
@@ -23,11 +28,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run Wikidata bulk sync directly to Supabase
+      - name: Sync players, assets to Storage, and daily challenges
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          node scripts/build-players.ts
+          node scripts/build-players.ts --mode=${{ github.event.inputs.mode || 'all' }}
+          node scripts/sync-assets.ts
           node scripts/seed-daily.ts
