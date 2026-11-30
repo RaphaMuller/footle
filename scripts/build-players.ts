@@ -26,6 +26,13 @@ function parseTargetMode(): string {
   return arg ? arg.split("=")[1] : "all";
 }
 
+function normalizeHeightCm(raw?: string): number {
+  const val = Number(raw);
+  if (Number.isNaN(val) || val <= 0) return 180;
+  const cm = val < 3 ? Math.round(val * 100) : Math.round(val);
+  return cm >= 150 && cm <= 220 ? cm : 180;
+}
+
 function buildPlayerCandidate(
   row: SparqlBinding,
   existing: ExistingPlayerMeta | undefined,
@@ -78,6 +85,8 @@ function buildPlayerCandidate(
     positions: specificPositions.length > 0 ? specificPositions : [primaryPosition],
     age: Math.max(1, age),
     birthDate: /^\d{4}-\d{2}-\d{2}$/.test(birthDateOnly) ? birthDateOnly : null,
+    height: normalizeHeightCm(row.height?.value),
+    sitelinks: popularityScore,
     careerGoals: sumGoalPairs(row.goalPairs?.value || ""),
     pastClubs: pastClubsSet.size > 0 ? Array.from(pastClubsSet) : [currentClub],
     photoUrl: existing?.storagePath && existing.photoUrl ? existing.photoUrl : rawPhotoUrl,

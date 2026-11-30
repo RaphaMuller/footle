@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import { getGameDateString, shiftDateString } from "../src/lib/gameDate.ts";
 import { DailyChallengeSchema, GameModeSchema } from "../src/lib/schemas.ts";
 import { supabaseAdmin } from "../src/lib/supabase/admin.ts";
 
@@ -16,11 +17,8 @@ interface EligiblePlayer {
   difficultyTier: 1 | 2 | 3;
 }
 
-function formatUtcDateOffset(offsetDays: number): string {
-  const base = new Date();
-  base.setUTCHours(0, 0, 0, 0);
-  base.setUTCDate(base.getUTCDate() + offsetDays);
-  return base.toISOString().split("T")[0];
+function formatBrtDateOffset(offsetDays: number): string {
+  return shiftDateString(getGameDateString(), offsetDays);
 }
 
 async function fetchEligiblePlayers(mode: string): Promise<EligiblePlayer[]> {
@@ -29,14 +27,14 @@ async function fetchEligiblePlayers(mode: string): Promise<EligiblePlayer[]> {
   let offset = 0;
 
   while (true) {
-    const query = supabaseAdmin
+    let query = supabaseAdmin
       .from("players")
       .select("id, current_club, difficulty_tier")
       .eq("is_daily_eligible", true)
       .order("id", { ascending: true })
       .range(offset, offset + PAGE_SIZE - 1);
 
-    if (mode !== "all") query.contains("game_modes", [mode]);
+    if (mode !== "all") query = query.contains("game_modes", [mode]);
 
     const { data, error } = await query;
     if (error) throw new Error(`Failed loading players for '${mode}': ${error.message}`);
@@ -95,8 +93,8 @@ async function seedModeChallenges(mode: string): Promise<number> {
   }
 
   const clubById = new Map(eligiblePlayers.map((p) => [p.id, p.currentClub]));
-  const pastStart = formatUtcDateOffset(-NO_REPEAT_WINDOW_DAYS);
-  const futureDates = Array.from({ length: DAYS_TO_SCHEDULE }, (_, idx) => formatUtcDateOffset(idx));
+  const pastStart = formatBrtDateOffset(-NO_REPEAT_WINDOW_DAYS);
+  const futureDates = Array.from({ length: DAYS_TO_SCHEDULE }, (_, idx) => formatBrtDateOffset(idx));
 
   const { data: existingRows, error: fetchErr } = await supabaseAdmin
     .from("daily_challenges")

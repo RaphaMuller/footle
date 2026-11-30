@@ -30,8 +30,10 @@ export interface DbPlayerRow {
   league: string;
   primary_position: "Goleiro" | "Defensor" | "Meio-campista" | "Atacante";
   positions: string[];
-  age: number;
+  age?: number;
   birth_date?: string | null;
+  height?: number;
+  sitelinks?: number;
   career_goals: number;
   past_clubs: string[];
   photo_url: string;
@@ -75,8 +77,10 @@ export function mapDbRowToPlayer(row: DbPlayerRow): Player {
     league: row.league,
     primaryPosition: row.primary_position,
     positions: row.positions || [],
-    age: dynamicAge ?? Number(row.age),
+    age: dynamicAge ?? Number(row.age || 25),
     birthDate: row.birth_date ?? null,
+    height: Number(row.height || 180),
+    sitelinks: Number(row.sitelinks || 10),
     careerGoals: Number(row.career_goals || 0),
     pastClubs: row.past_clubs || [],
     photoUrl: row.photo_url,
@@ -105,8 +109,10 @@ export function mapPlayerToDbRow(player: Player): DbPlayerRow {
     league: player.league,
     primary_position: player.primaryPosition,
     positions: player.positions,
-    age: player.age,
+    age: player.age ?? 25,
     birth_date: player.birthDate ?? null,
+    height: player.height ?? 180,
+    sitelinks: player.sitelinks ?? 10,
     career_goals: player.careerGoals,
     past_clubs: player.pastClubs,
     photo_url: player.photoUrl,

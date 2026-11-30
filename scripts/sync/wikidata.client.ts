@@ -33,7 +33,7 @@ export async function fetchActiveLeagueBatch(clubsBatch: ClubSeedEntry[]): Promi
   const sparql = `
 SELECT
   ?player ?playerLabel ?fullName ?birthDate ?countryLabel
-  ?currentClubName ?leagueName ?modeSlug ?image
+  ?currentClubName ?leagueName ?modeSlug ?image ?height
   (GROUP_CONCAT(DISTINCT ?posLabel; separator="|") AS ?positions)
   (GROUP_CONCAT(DISTINCT ?pastClubLabel; separator="|") AS ?pastClubs)
   (GROUP_CONCAT(DISTINCT ?goalPair; separator="|") AS ?goalPairs)
@@ -68,6 +68,7 @@ WHERE {
   OPTIONAL { ?player wdt:P27 ?citCountry }
   BIND(COALESCE(?sportCountry, ?citCountry) AS ?country)
   OPTIONAL { ?player wdt:P1477 ?fullName }
+  OPTIONAL { ?player wdt:P2048 ?height }
   OPTIONAL {
     ?player wdt:P413 ?pos .
     ?pos rdfs:label ?posLabel .
@@ -87,7 +88,7 @@ WHERE {
   }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en,pt,es". }
 }
-GROUP BY ?player ?playerLabel ?fullName ?birthDate ?countryLabel ?currentClubName ?leagueName ?modeSlug ?image ?sitelinks
+GROUP BY ?player ?playerLabel ?fullName ?birthDate ?countryLabel ?currentClubName ?leagueName ?modeSlug ?image ?height ?sitelinks
 ORDER BY DESC(?sitelinks)
 LIMIT 500`;
 
@@ -116,6 +117,7 @@ WHERE {
   OPTIONAL { ?player wdt:P27 ?citCountry }
   BIND(COALESCE(?sportCountry, ?citCountry) AS ?country)
   OPTIONAL { ?player wdt:P1477 ?fullName }
+  OPTIONAL { ?player wdt:P2048 ?height }
   OPTIONAL {
     ?player wdt:P413 ?pos .
     ?pos rdfs:label ?posLabel .
