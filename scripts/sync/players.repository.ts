@@ -1,6 +1,7 @@
 import type { Player } from "../../src/lib/schemas.ts";
 import { supabaseAdmin } from "../../src/lib/supabase/admin.ts";
 import { mapPlayerToDbRow, type DbPlayerRow } from "../../src/lib/supabase/client.ts";
+import type { ComparablePlayerSnapshot } from "./diff.ts";
 
 export interface ExistingPlayerMeta {
   id: number;
@@ -12,6 +13,7 @@ export interface ExistingPlayerMeta {
 
 export async function loadExistingPlayersMap(): Promise<{
   existingByQid: Map<string, ExistingPlayerMeta>;
+  snapshotsById: Map<number, ComparablePlayerSnapshot>;
   maxId: number;
 }> {
   if (!supabaseAdmin) {
@@ -19,6 +21,7 @@ export async function loadExistingPlayersMap(): Promise<{
   }
 
   const existingByQid = new Map<string, ExistingPlayerMeta>();
+  const snapshotsById = new Map<number, ComparablePlayerSnapshot>();
   let maxId = 0;
   let offset = 0;
   const pageSize = 1000;
@@ -26,7 +29,9 @@ export async function loadExistingPlayersMap(): Promise<{
   while (true) {
     const { data, error } = await supabaseAdmin
       .from("players")
-      .select("id, wikidata_id, external_ids, game_modes, is_icon, photo_url, storage_path")
+      .select(
+        "id, wikidata_id, external_ids, current_club, league, career_goals, height, popularity_score, difficulty_tier, birth_date, past_clubs, game_modes, is_icon, photo_url, storage_path"
+      )
       .order("id", { ascending: true })
       .range(offset, offset + pageSize - 1);
 
@@ -37,6 +42,23 @@ export async function loadExistingPlayersMap(): Promise<{
       const numericId = Number(row.id);
       if (numericId > maxId) maxId = numericId;
 
+      const gameModes = Array.isArray(row.game_modes) ? row.game_modes : ["big-five", "all"];
+      const rawTier = row.difficulty_tier;
+      const difficultyTier: 1 | 2 | 3 = rawTier === 1 || rawTier === 2 || rawTier === 3 ? rawTier : 2;
+
+      snapshotsById.set(numericId, {
+        currentClub: String(row.current_club || ""),
+        league: String(row.league || ""),
+        careerGoals: Number(row.career_goals || 0),
+        height: Number(row.height || 180),
+        popularityScore: Number(row.popularity_score || 0),
+        difficultyTier,
+        birthDate: typeof row.birth_date === "string" ? row.birth_date : null,
+        photoUrl: String(row.photo_url || ""),
+        pastClubs: Array.isArray(row.past_clubs) ? row.past_clubs : [],
+        gameModes
+      });
+
       const qid =
         (typeof row.wikidata_id === "string" && row.wikidata_id) ||
         row.external_ids?.wikidata ||
@@ -45,7 +67,7 @@ export async function loadExistingPlayersMap(): Promise<{
       if (qid) {
         existingByQid.set(qid, {
           id: numericId,
-          gameModes: Array.isArray(row.game_modes) ? row.game_modes : ["big-five", "all"],
+          gameModes,
           isIcon: Boolean(row.is_icon),
           photoUrl: typeof row.photo_url === "string" ? row.photo_url : undefined,
           storagePath: typeof row.storage_path === "string" ? row.storage_path : null
@@ -57,13 +79,14 @@ export async function loadExistingPlayersMap(): Promise<{
     offset += pageSize;
   }
 
-  return { existingByQid, maxId };
+  return { existingByQid, snapshotsById, maxId };
 }
 
 export async function upsertPlayersBatch(players: Player[]): Promise<void> {
   if (!supabaseAdmin) {
     throw new Error("Supabase admin client is not configured.");
   }
+  if (players.length === 0) return;
 
   const rows: DbPlayerRow[] = players.map(mapPlayerToDbRow);
   const batchSize = 100;

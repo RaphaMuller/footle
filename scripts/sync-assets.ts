@@ -1,11 +1,12 @@
+import { ASSETS_BUCKET } from "../src/lib/assets.ts";
 import { FOTMOB_CLUB_MAP } from "../src/lib/clubs.ts";
 import { COUNTRIES_MAP } from "../src/lib/countries.ts";
 import { LEAGUES_MAP } from "../src/lib/leagues.ts";
-import { ASSETS_BUCKET } from "../src/lib/assets.ts";
 import { supabaseAdmin } from "../src/lib/supabase/admin.ts";
 
 const USER_AGENT = "FootleAssetSync/1.0 (https://github.com/footle)";
 const CACHE_CONTROL = "31536000";
+const FORCE_REUPLOAD = process.argv.includes("--force");
 
 function toSlug(value: string): string {
   return value
@@ -61,10 +62,19 @@ async function uploadFromUrl(
 
 async function syncClubs(): Promise<void> {
   if (!supabaseAdmin) return;
+  const existingNames = new Set<string>();
+  if (!FORCE_REUPLOAD) {
+    const { data } = await supabaseAdmin.from("clubs").select("name, storage_path").not("storage_path", "is", null);
+    for (const row of data ?? []) existingNames.add(String(row.name).toLowerCase());
+  }
+
   const seenUrls = new Map<string, { publicUrl: string; storagePath: string }>();
   const rows: Array<{ name: string; logo_url: string; storage_path: string }> = [];
 
   for (const [rawName, sourceUrl] of Object.entries(FOTMOB_CLUB_MAP)) {
+    const formattedName = rawName.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+    if (!FORCE_REUPLOAD && existingNames.has(formattedName.toLowerCase())) continue;
+
     let uploaded = seenUrls.get(sourceUrl);
     if (!uploaded) {
       const storagePath = `clubs/${toSlug(rawName)}.png`;
@@ -74,29 +84,24 @@ async function syncClubs(): Promise<void> {
       seenUrls.set(sourceUrl, uploaded);
     }
 
-    const formattedName = rawName
-      .split(" ")
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(" ");
-
-    rows.push({
-      name: formattedName,
-      logo_url: uploaded.publicUrl,
-      storage_path: uploaded.storagePath
-    });
+    rows.push({ name: formattedName, logo_url: uploaded.publicUrl, storage_path: uploaded.storagePath });
   }
 
   for (let i = 0; i < rows.length; i += 50) {
-    const { error } = await supabaseAdmin
-      .from("clubs")
-      .upsert(rows.slice(i, i + 50), { onConflict: "name" });
+    const { error } = await supabaseAdmin.from("clubs").upsert(rows.slice(i, i + 50), { onConflict: "name" });
     if (error) console.error("[clubs] Upsert error:", error.message);
   }
-  console.log(`[clubs] Synced ${rows.length} entries (${seenUrls.size} unique files).`);
+  console.log(`[clubs] Synced ${rows.length} new entries (skipped ${existingNames.size} existing).`);
 }
 
 async function syncLeagues(): Promise<void> {
   if (!supabaseAdmin) return;
+  const existingSlugs = new Set<string>();
+  if (!FORCE_REUPLOAD) {
+    const { data } = await supabaseAdmin.from("leagues").select("slug, storage_path").not("storage_path", "is", null);
+    for (const row of data ?? []) existingSlugs.add(String(row.slug));
+  }
+
   const seenUrls = new Set<string>();
   const rows: Array<{ slug: string; name: string; logo_url: string; storage_path: string }> = [];
 
@@ -105,63 +110,52 @@ async function syncLeagues(): Promise<void> {
     seenUrls.add(sourceUrl);
 
     const slug = toSlug(rawName);
+    if (!FORCE_REUPLOAD && existingSlugs.has(slug)) continue;
+
     const storagePath = `leagues/${slug}.png`;
     const publicUrl = await uploadFromUrl(sourceUrl, storagePath, "image/png");
     if (!publicUrl) continue;
 
-    const name = rawName
-      .split(" ")
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(" ");
-
+    const name = rawName.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
     rows.push({ slug, name, logo_url: publicUrl, storage_path: storagePath });
   }
 
-  const { error } = await supabaseAdmin
-    .from("leagues")
-    .upsert(rows, { onConflict: "slug" });
-  if (error) console.error("[leagues] Upsert error:", error.message);
-  console.log(`[leagues] Synced ${rows.length} leagues.`);
+  if (rows.length > 0) {
+    const { error } = await supabaseAdmin.from("leagues").upsert(rows, { onConflict: "slug" });
+    if (error) console.error("[leagues] Upsert error:", error.message);
+  }
+  console.log(`[leagues] Synced ${rows.length} new leagues (skipped ${existingSlugs.size} existing).`);
 }
 
 async function syncCountries(): Promise<void> {
   if (!supabaseAdmin) return;
+  const existingCodes = new Set<string>();
+  if (!FORCE_REUPLOAD) {
+    const { data } = await supabaseAdmin.from("countries").select("code, storage_path").not("storage_path", "is", null);
+    for (const row of data ?? []) existingCodes.add(String(row.code).toLowerCase());
+  }
+
   const seenCodes = new Set<string>();
-  const rows: Array<{
-    code: string;
-    code3: string;
-    name: string;
-    flag_url: string;
-    storage_path: string;
-  }> = [];
+  const rows: Array<{ code: string; code3: string; name: string; flag_url: string; storage_path: string }> = [];
 
   for (const info of Object.values(COUNTRIES_MAP)) {
     const code = info.code.toLowerCase();
     if (seenCodes.has(code)) continue;
     seenCodes.add(code);
+    if (!FORCE_REUPLOAD && existingCodes.has(code)) continue;
 
     const storagePath = `flags/${code}.svg`;
-    const publicUrl = await uploadFromUrl(
-      `https://flagcdn.com/${code}.svg`,
-      storagePath,
-      "image/svg+xml"
-    );
+    const publicUrl = await uploadFromUrl(`https://flagcdn.com/${code}.svg`, storagePath, "image/svg+xml");
     if (!publicUrl) continue;
 
-    rows.push({
-      code,
-      code3: info.code3,
-      name: info.name,
-      flag_url: publicUrl,
-      storage_path: storagePath
-    });
+    rows.push({ code, code3: info.code3, name: info.name, flag_url: publicUrl, storage_path: storagePath });
   }
 
-  const { error } = await supabaseAdmin
-    .from("countries")
-    .upsert(rows, { onConflict: "code" });
-  if (error) console.error("[countries] Upsert error:", error.message);
-  console.log(`[countries] Synced ${rows.length} countries.`);
+  if (rows.length > 0) {
+    const { error } = await supabaseAdmin.from("countries").upsert(rows, { onConflict: "code" });
+    if (error) console.error("[countries] Upsert error:", error.message);
+  }
+  console.log(`[countries] Synced ${rows.length} new countries (skipped ${existingCodes.size} existing).`);
 }
 
 async function syncPlayerPhotos(): Promise<void> {
@@ -171,13 +165,15 @@ async function syncPlayerPhotos(): Promise<void> {
   let migrated = 0;
 
   while (true) {
-    const { data, error } = await supabaseAdmin
+    let query = supabaseAdmin
       .from("players")
       .select("id, photo_url, storage_path")
-      .is("storage_path", null)
       .order("id", { ascending: true })
       .range(offset, offset + pageSize - 1);
 
+    if (!FORCE_REUPLOAD) query = query.is("storage_path", null);
+
+    const { data, error } = await query;
     if (error) throw new Error(`[players] Query error: ${error.message}`);
     if (!data || data.length === 0) break;
 

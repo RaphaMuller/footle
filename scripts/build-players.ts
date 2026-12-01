@@ -1,5 +1,6 @@
 import { PlayersDatabaseSchema, type Player } from "../src/lib/schemas.ts";
 import { ALL_ACTIVE_CLUBS } from "./sync/clubs-catalog.ts";
+import { diffPlayers } from "./sync/diff.ts";
 import {
   calculateAge,
   mapPositionToPt,
@@ -104,7 +105,7 @@ async function main() {
   const today = new Date().toISOString().split("T")[0];
   console.log(`[sync] Starting build-players (mode=${targetMode})...`);
 
-  const { existingByQid, maxId } = await loadExistingPlayersMap();
+  const { existingByQid, snapshotsById, maxId } = await loadExistingPlayersMap();
   console.log(`[sync] Loaded ${existingByQid.size} existing players (maxId=${maxId}).`);
 
   const rawBindings: SparqlBinding[] = [];
@@ -146,9 +147,20 @@ async function main() {
   }
 
   const validated = PlayersDatabaseSchema.parse(Array.from(deduplicated.values()));
-  console.log(`[sync] Upserting ${validated.length} validated players...`);
-  await upsertPlayersBatch(validated);
-  console.log(`[sync] Done! ${validated.length} players synced.`);
+  const { toUpsert, created, updated, unchanged } = diffPlayers(validated, snapshotsById);
+
+  console.log(
+    `[sync] Diff result -> created: ${created}, updated: ${updated}, unchanged (skipped): ${unchanged}`
+  );
+
+  if (toUpsert.length === 0) {
+    console.log("[sync] Nothing changed. Skipping database writes.");
+    return;
+  }
+
+  console.log(`[sync] Upserting ${toUpsert.length} changed players...`);
+  await upsertPlayersBatch(toUpsert);
+  console.log(`[sync] Done! ${toUpsert.length} players synced.`);
 }
 
 main().catch((err) => {

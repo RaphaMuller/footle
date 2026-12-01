@@ -2,18 +2,23 @@ name: Sync Players Database to Supabase
 
 on:
   schedule:
-    # Executa a cada 5 dias às 06:00 UTC (evita pausa por inatividade no Supabase free)
+    # Cron leve a cada 5 dias às 06:00 UTC: roda apenas seed-daily (< 5s) e evita pausa do Supabase free
     - cron: "0 6 */5 * *"
   workflow_dispatch:
     inputs:
+      job_type:
+        description: "Tipo de execução (full, roster-only, assets-only, seed-only)"
+        required: false
+        default: "full"
       mode:
-        description: "Modo a sincronizar (all, big-five, brasileirao, saudi-pro, icons)"
+        description: "Modo para build-players (all, big-five, brasileirao, saudi-pro, icons)"
         required: false
         default: "all"
 
 jobs:
   sync-players:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -28,12 +33,26 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Sync players, assets to Storage, and daily challenges
+      - name: Sync players roster (Wikidata diff)
+        if: github.event_name == 'workflow_dispatch' && (github.event.inputs.job_type == 'full' || github.event.inputs.job_type == 'roster-only' || github.event.inputs.job_type == '')
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: |
-          node scripts/build-players.ts --mode=${{ github.event.inputs.mode || 'all' }}
-          node scripts/sync-assets.ts
-          node scripts/seed-daily.ts
+        run: node scripts/build-players.ts --mode=${{ github.event.inputs.mode || 'all' }}
+
+      - name: Sync missing assets to Supabase Storage
+        if: github.event_name == 'workflow_dispatch' && (github.event.inputs.job_type == 'full' || github.event.inputs.job_type == 'assets-only' || github.event.inputs.job_type == '')
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/sync-assets.ts
+
+      - name: Seed upcoming 30-day daily challenges
+        if: github.event_name == 'schedule' || github.event.inputs.job_type == 'full' || github.event.inputs.job_type == 'seed-only' || github.event.inputs.job_type == ''
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/seed-daily.ts
