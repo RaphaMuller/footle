@@ -10,6 +10,7 @@ import { Button } from "@/components/common/Button";
 import type { SearchPlayerItem } from "@/hooks/usePlayerSearch";
 
 export interface PlayHudProps {
+  mode?: string;
   onSelectPlayer: (player: SearchPlayerItem) => void;
   disabled: boolean;
   excludePlayerIds: number[];
@@ -27,6 +28,7 @@ const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
  * <PlayHud onSelectPlayer={submit} disabled={false} excludePlayerIds={[]} attemptsLeft={10} maxAttempts={10} isWon={false} onOpenRules={openRules} onOpenStats={openStats} />
  */
 export function PlayHud({
+  mode = "big-five",
   onSelectPlayer,
   disabled,
   excludePlayerIds,
@@ -82,8 +84,8 @@ export function PlayHud({
         <div className="flex items-center justify-between md:justify-start gap-2.5 shrink-0">
           <div className="flex items-center gap-2.5">
             <Link
-              href="/"
-              aria-label="Voltar para a página inicial"
+              href="/play"
+              aria-label="Voltar para o hub de modos"
               className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl play-hud-icon-btn inline-flex items-center justify-center shrink-0"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
@@ -103,6 +105,7 @@ export function PlayHud({
 
         <div className="flex-1 min-w-0 w-full md:max-w-xl md:mx-auto">
           <HeaderSearch
+            mode={mode}
             onSelectPlayer={onSelectPlayer}
             disabled={disabled}
             excludePlayerIds={excludePlayerIds}

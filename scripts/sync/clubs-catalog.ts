@@ -116,39 +116,39 @@ export const BIG_FIVE_CLUBS: ClubSeedEntry[] = [
 export const BRASILEIRAO_CLUBS: ClubSeedEntry[] = [
   { qid: "Q17479", name: "Flamengo", league: "Brasileirão", mode: "brasileirao" },
   { qid: "Q80964", name: "Palmeiras", league: "Brasileirão", mode: "brasileirao" },
-  { qid: "Q80955", name: "Botafogo", league: "Brasileirão", mode: "brasileirao" },
+  { qid: "Q80958", name: "Botafogo", league: "Brasileirão", mode: "brasileirao" },
   { qid: "Q38568", name: "São Paulo", league: "Brasileirão", mode: "brasileirao" },
   { qid: "Q35933", name: "Corinthians", league: "Brasileirão", mode: "brasileirao" },
-  { qid: "Q80958", name: "Fluminense", league: "Brasileirão", mode: "brasileirao" },
-  { qid: "Q188278", name: "Vasco da Gama", league: "Brasileirão", mode: "brasileirao" },
-  { qid: "Q80959", name: "Internacional", league: "Brasileirão", mode: "brasileirao" },
-  { qid: "Q80960", name: "Grêmio", league: "Brasileirão", mode: "brasileirao" },
-  { qid: "Q192836", name: "Atlético Mineiro", league: "Brasileirão", mode: "brasileirao" },
+  { qid: "Q80987", name: "Fluminense", league: "Brasileirão", mode: "brasileirao" },
+  { qid: "Q5014111", name: "Vasco da Gama", league: "Brasileirão", mode: "brasileirao" },
+  { qid: "Q80845", name: "Internacional", league: "Brasileirão", mode: "brasileirao" },
+  { qid: "Q221695", name: "Grêmio", league: "Brasileirão", mode: "brasileirao" },
+  { qid: "Q270995", name: "Atlético Mineiro", league: "Brasileirão", mode: "brasileirao" },
   { qid: "Q188277", name: "Cruzeiro", league: "Brasileirão", mode: "brasileirao" },
-  { qid: "Q80968", name: "Santos", league: "Brasileirão", mode: "brasileirao" },
-  { qid: "Q80954", name: "Bahia", league: "Brasileirão", mode: "brasileirao" },
-  { qid: "Q188863", name: "Fortaleza", league: "Brasileirão", mode: "brasileirao" },
+  { qid: "Q80955", name: "Santos", league: "Brasileirão", mode: "brasileirao" },
+  { qid: "Q198032", name: "Bahia", league: "Brasileirão", mode: "brasileirao" },
+  { qid: "Q188841", name: "Fortaleza", league: "Brasileirão", mode: "brasileirao" },
   { qid: "Q506832", name: "Athletico Paranaense", league: "Brasileirão", mode: "brasileirao" },
-  { qid: "Q916960", name: "Red Bull Bragantino", league: "Brasileirão", mode: "brasileirao" },
+  { qid: "Q541744", name: "Red Bull Bragantino", league: "Brasileirão", mode: "brasileirao" },
   { qid: "Q274465", name: "Vitória", league: "Brasileirão", mode: "brasileirao" },
-  { qid: "Q641838", name: "Juventude", league: "Brasileirão", mode: "brasileirao" },
-  { qid: "Q627125", name: "Ceará", league: "Brasileirão", mode: "brasileirao" },
-  { qid: "Q209349", name: "Sport Recife", league: "Brasileirão", mode: "brasileirao" }
+  { qid: "Q910453", name: "Juventude", league: "Brasileirão", mode: "brasileirao" },
+  { qid: "Q1052219", name: "Ceará", league: "Brasileirão", mode: "brasileirao" },
+  { qid: "Q219098", name: "Sport Recife", league: "Brasileirão", mode: "brasileirao" }
 ];
 
 export const SAUDI_PRO_CLUBS: ClubSeedEntry[] = [
-  { qid: "Q204964", name: "Al-Hilal", league: "Saudi Pro League", mode: "saudi-pro" },
+  { qid: "Q73965", name: "Al-Hilal", league: "Saudi Pro League", mode: "saudi-pro" },
   { qid: "Q482764", name: "Al-Nassr", league: "Saudi Pro League", mode: "saudi-pro" },
   { qid: "Q309480", name: "Al-Ittihad", league: "Saudi Pro League", mode: "saudi-pro" },
   { qid: "Q44441", name: "Al-Ahli", league: "Saudi Pro League", mode: "saudi-pro" },
-  { qid: "Q440610", name: "Al-Shabab", league: "Saudi Pro League", mode: "saudi-pro" },
-  { qid: "Q429894", name: "Al-Ettifaq", league: "Saudi Pro League", mode: "saudi-pro" },
-  { qid: "Q2541078", name: "Al-Taawoun", league: "Saudi Pro League", mode: "saudi-pro" },
-  { qid: "Q2669630", name: "Al-Fateh", league: "Saudi Pro League", mode: "saudi-pro" },
-  { qid: "Q2829368", name: "Al-Fayha", league: "Saudi Pro League", mode: "saudi-pro" },
-  { qid: "Q2829349", name: "Al-Qadsiah", league: "Saudi Pro League", mode: "saudi-pro" },
-  { qid: "Q2829377", name: "Damac", league: "Saudi Pro League", mode: "saudi-pro" },
-  { qid: "Q2829363", name: "Al-Raed", league: "Saudi Pro League", mode: "saudi-pro" }
+  { qid: "Q2636005", name: "Al-Shabab", league: "Saudi Pro League", mode: "saudi-pro" },
+  { qid: "Q72844", name: "Al-Ettifaq", league: "Saudi Pro League", mode: "saudi-pro" },
+  { qid: "Q2613971", name: "Al-Taawoun", league: "Saudi Pro League", mode: "saudi-pro" },
+  { qid: "Q2701659", name: "Al-Fateh", league: "Saudi Pro League", mode: "saudi-pro" },
+  { qid: "Q20081435", name: "Al-Fayha", league: "Saudi Pro League", mode: "saudi-pro" },
+  { qid: "Q286191", name: "Al-Qadsiah", league: "Saudi Pro League", mode: "saudi-pro" },
+  { qid: "Q12247594", name: "Damac", league: "Saudi Pro League", mode: "saudi-pro" },
+  { qid: "Q2986998", name: "Al-Raed", league: "Saudi Pro League", mode: "saudi-pro" }
 ];
 
 export const ALL_ACTIVE_CLUBS: ClubSeedEntry[] = [

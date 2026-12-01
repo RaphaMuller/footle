@@ -8,6 +8,7 @@ import { usePlayerSearch } from "@/hooks/usePlayerSearch";
 import type { SearchPlayerItem } from "@/hooks/usePlayerSearch";
 
 export interface HeaderSearchProps {
+  mode?: string;
   onSelectPlayer: (player: SearchPlayerItem) => void;
   disabled?: boolean;
   excludePlayerIds?: number[];
@@ -15,9 +16,10 @@ export interface HeaderSearchProps {
 
 /**
  * @example
- * <HeaderSearch onSelectPlayer={submitGuess} disabled={isGameOver} />
+ * <HeaderSearch mode="brasileirao" onSelectPlayer={submitGuess} disabled={isGameOver} />
  */
 export function HeaderSearch({
+  mode = "big-five",
   onSelectPlayer,
   disabled = false,
   excludePlayerIds = []
@@ -30,7 +32,7 @@ export function HeaderSearch({
     isOpen,
     setIsOpen,
     clear
-  } = usePlayerSearch({ excludeIds: excludePlayerIds });
+  } = usePlayerSearch({ mode, excludeIds: excludePlayerIds });
 
   const reduceMotion = useReducedMotion();
   const containerRef = useRef<HTMLDivElement>(null);

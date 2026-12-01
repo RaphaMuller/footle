@@ -2,6 +2,47 @@ import { Player, GuessEvaluation } from "@/lib/schemas";
 import { evaluateGuess } from "@/lib/evaluateGuess";
 import { getStoragePublicUrl, type AssetMetadataMaps } from "@/lib/assets";
 
+export interface HeroModeItem {
+  slug: string;
+  name: string;
+  slogan: string;
+  logoUrl?: string;
+  iconKey?: "trophy" | "flame" | "globe";
+}
+
+export const HERO_MODES: HeroModeItem[] = [
+  {
+    slug: "big-five",
+    name: "Big Five",
+    slogan: "Elite Europeia",
+    iconKey: "trophy"
+  },
+  {
+    slug: "brasileirao",
+    name: "Brasileirão",
+    slogan: "Série A",
+    logoUrl: getStoragePublicUrl("leagues/brasileirao.png")
+  },
+  {
+    slug: "saudi-pro",
+    name: "Saudi Pro",
+    slogan: "Liga Saudita",
+    logoUrl: getStoragePublicUrl("leagues/saudi-pro-league.png")
+  },
+  {
+    slug: "icons",
+    name: "Icons",
+    slogan: "Lendas do Futebol",
+    iconKey: "flame"
+  },
+  {
+    slug: "all",
+    name: "Global",
+    slogan: "Todas as Ligas",
+    iconKey: "globe"
+  }
+];
+
 export interface LeagueBadgeItem {
   name: string;
   shortName: string;

@@ -4,13 +4,31 @@ import React from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { Button } from "@/components/common/Button";
-import { BIG_FIVE_LEAGUES } from "@/components/Landing/landingExamples";
+import { HERO_MODES, type HeroModeItem } from "@/components/Landing/landingExamples";
 import { SoccerBallIcon } from "@/components/Landing/SoccerBallIcon";
 import { AnimatedPitchBackdrop } from "@/components/Landing/AnimatedPitchBackdrop";
-import { Play, ChevronDown } from "lucide-react";
+import { Play, ChevronDown, Trophy, Flame, Globe } from "lucide-react";
 
 const EXPO_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 const QUINT_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+function renderHeroModeVisual(mode: HeroModeItem, showAlt: boolean) {
+  if (mode.logoUrl) {
+    return (
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img
+        src={mode.logoUrl}
+        alt={showAlt ? mode.name : ""}
+        className="w-full h-full object-contain"
+        loading="eager"
+      />
+    );
+  }
+  const iconClass = "w-6 h-6 text-ds-brand";
+  if (mode.iconKey === "flame") return <Flame className={iconClass} aria-hidden="true" />;
+  if (mode.iconKey === "globe") return <Globe className={iconClass} aria-hidden="true" />;
+  return <Trophy className={iconClass} aria-hidden="true" />;
+}
 
 /**
  * @description Capítulo 1 (100dvh, sticky): Campo encaixando parte por parte + estampa FOOTLE + cascata Hero.
@@ -50,9 +68,9 @@ export function HeroScoreboard() {
           <span aria-hidden="true">TLE</span>
         </motion.h1>
 
-        {/* 2. Carrossel Contínuo das 5 Grandes Ligas */}
+        {/* 2. Carrossel Contínuo dos 5 Modos de Jogo */}
         <motion.div
-          aria-label="As 5 grandes ligas europeias: Premier League, La Liga, Serie A, Bundesliga e Ligue 1"
+          aria-label="Modos de jogo disponíveis: Big Five, Brasileirão, Saudi Pro, Icons e Global"
           initial={reduceMotion ? false : { opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.44, delay: 1.2, ease: QUINT_OUT }}
@@ -65,24 +83,23 @@ export function HeroScoreboard() {
                 aria-hidden={groupIndex === 1 ? "true" : undefined}
                 className="flex items-center gap-8 sm:gap-10 pr-8 sm:pr-10 shrink-0"
               >
-                {BIG_FIVE_LEAGUES.map((league) => (
-                  <div
-                    key={`${groupIndex}-${league.name}`}
-                    className="flex flex-col items-center justify-center gap-1.5 min-w-[76px] sm:min-w-[88px]"
+                {HERO_MODES.map((mode) => (
+                  <Link
+                    key={`${groupIndex}-${mode.slug}`}
+                    href={`/play/${mode.slug}`}
+                    tabIndex={groupIndex === 1 ? -1 : undefined}
+                    className="flex flex-col items-center justify-center gap-1 min-w-[84px] sm:min-w-[96px] transition-opacity hover:opacity-80"
                   >
                     <div className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center shrink-0">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={league.logoUrl}
-                        alt={groupIndex === 0 ? league.name : ""}
-                        className="w-full h-full object-contain"
-                        loading="eager"
-                      />
+                      {renderHeroModeVisual(mode, groupIndex === 0)}
                     </div>
-                    <span className="text-[11px] sm:text-xs font-semibold text-stadium-ink leading-tight whitespace-nowrap">
-                      {league.name}
+                    <span className="text-xs font-semibold text-stadium-ink leading-tight whitespace-nowrap">
+                      {mode.name}
                     </span>
-                  </div>
+                    <span className="text-xs text-stadium-muted leading-tight whitespace-nowrap">
+                      {mode.slogan}
+                    </span>
+                  </Link>
                 ))}
               </div>
             ))}

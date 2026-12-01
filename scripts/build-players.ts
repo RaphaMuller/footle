@@ -18,6 +18,7 @@ import {
   fetchIconsBatch,
   type SparqlBinding
 } from "./sync/wikidata.client.ts";
+import { validateClubsCatalog } from "./sync/validate-catalog.ts";
 
 const EXCLUDED_CLUB_REGEX =
   /\b(national|seleção|team|olympic|U\d\d|U-\d\d|under-\d\d|youth|B|II|Castilla|Júnior|Sub-\d\d)\b/i;
@@ -113,6 +114,8 @@ async function main() {
     targetMode === "all"
       ? ALL_ACTIVE_CLUBS
       : ALL_ACTIVE_CLUBS.filter((c) => c.mode === targetMode);
+
+  await validateClubsCatalog(activeClubs);
 
   const leagues = Array.from(new Set(activeClubs.map((c) => c.league)));
   for (const league of leagues) {
