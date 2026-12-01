@@ -3,6 +3,7 @@ import { FOTMOB_CLUB_MAP } from "../src/lib/clubs.ts";
 import { COUNTRIES_MAP } from "../src/lib/countries.ts";
 import { LEAGUES_MAP } from "../src/lib/leagues.ts";
 import { supabaseAdmin } from "../src/lib/supabase/admin.ts";
+import { logProgress, logStep, logWarn } from "./sync/logger.ts";
 
 const USER_AGENT = "FootleAssetSync/1.0 (https://github.com/footle)";
 const CACHE_CONTROL = "31536000";
@@ -158,11 +159,64 @@ async function syncCountries(): Promise<void> {
   console.log(`[countries] Synced ${rows.length} new countries (skipped ${existingCodes.size} existing).`);
 }
 
+async function migrateSinglePlayerPhoto(row: {
+  id: number;
+  photo_url: string;
+}): Promise<boolean> {
+  if (!supabaseAdmin) return false;
+  const rawUrl = String(row.photo_url || "");
+  if (!rawUrl.startsWith("https://")) return false;
+
+  const fetchUrl =
+    rawUrl.includes("Special:FilePath") && !rawUrl.includes("width=")
+      ? `${rawUrl}${rawUrl.includes("?") ? "&" : "?"}width=400`
+      : rawUrl;
+
+  const res = await fetch(fetchUrl, { headers: { "User-Agent": USER_AGENT } }).catch(() => null);
+  if (!res || !res.ok) return false;
+
+  const contentType = res.headers.get("content-type")?.split(";")[0] || "image/jpeg";
+  const ext = resolveExtension(contentType, "jpg");
+  const storagePath = `players/${row.id}.${ext}`;
+  const buffer = await res.arrayBuffer();
+
+  const { error: upErr } = await supabaseAdmin.storage
+    .from(ASSETS_BUCKET)
+    .upload(storagePath, buffer, { contentType, cacheControl: CACHE_CONTROL, upsert: true });
+
+  if (upErr) return false;
+
+  const { data: pub } = supabaseAdmin.storage.from(ASSETS_BUCKET).getPublicUrl(storagePath);
+  const { error: dbErr } = await supabaseAdmin
+    .from("players")
+    .update({ photo_url: pub.publicUrl, storage_path: storagePath })
+    .eq("id", row.id);
+
+  return !dbErr;
+}
+
 async function syncPlayerPhotos(): Promise<void> {
   if (!supabaseAdmin) return;
   const pageSize = 200;
+  const concurrency = 5;
   let offset = 0;
+  let processed = 0;
   let migrated = 0;
+  let failed = 0;
+
+  let countQuery = supabaseAdmin
+    .from("players")
+    .select("id", { count: "exact", head: true });
+  if (!FORCE_REUPLOAD) countQuery = countQuery.is("storage_path", null);
+  const { count: totalPending } = await countQuery;
+  const total = totalPending ?? 0;
+
+  if (total === 0) {
+    logStep("players-photos", "All player photos are already hosted in Supabase Storage. Skipping.");
+    return;
+  }
+
+  logStep("players-photos", `Starting migration of ${total} player photos (concurrency=${concurrency})...`);
 
   while (true) {
     let query = supabaseAdmin
@@ -174,59 +228,45 @@ async function syncPlayerPhotos(): Promise<void> {
     if (!FORCE_REUPLOAD) query = query.is("storage_path", null);
 
     const { data, error } = await query;
-    if (error) throw new Error(`[players] Query error: ${error.message}`);
+    if (error) throw new Error(`[players-photos] Query error: ${error.message}`);
     if (!data || data.length === 0) break;
 
-    for (const row of data) {
-      const rawUrl = String(row.photo_url || "");
-      if (!rawUrl.startsWith("https://")) continue;
-
-      const fetchUrl =
-        rawUrl.includes("Special:FilePath") && !rawUrl.includes("width=")
-          ? `${rawUrl}${rawUrl.includes("?") ? "&" : "?"}width=400`
-          : rawUrl;
-
-      const res = await fetch(fetchUrl, { headers: { "User-Agent": USER_AGENT } }).catch(() => null);
-      if (!res || !res.ok) continue;
-
-      const contentType = res.headers.get("content-type")?.split(";")[0] || "image/jpeg";
-      const ext = resolveExtension(contentType, "jpg");
-      const storagePath = `players/${row.id}.${ext}`;
-      const buffer = await res.arrayBuffer();
-
-      const { error: upErr } = await supabaseAdmin.storage
-        .from(ASSETS_BUCKET)
-        .upload(storagePath, buffer, { contentType, cacheControl: CACHE_CONTROL, upsert: true });
-
-      if (upErr) continue;
-
-      const { data: pub } = supabaseAdmin.storage.from(ASSETS_BUCKET).getPublicUrl(storagePath);
-      await supabaseAdmin
-        .from("players")
-        .update({ photo_url: pub.publicUrl, storage_path: storagePath })
-        .eq("id", row.id);
-
-      migrated++;
+    for (let i = 0; i < data.length; i += concurrency) {
+      const chunk = data.slice(i, i + concurrency);
+      const results = await Promise.all(
+        chunk.map((row) =>
+          migrateSinglePlayerPhoto({ id: Number(row.id), photo_url: String(row.photo_url || "") })
+        )
+      );
+      for (const ok of results) {
+        processed++;
+        if (ok) migrated++;
+        else failed++;
+      }
+      if (processed % 50 === 0 || processed >= total) {
+        logProgress("players-photos", processed, total, `ok=${migrated} failed=${failed}`);
+      }
     }
 
     if (data.length < pageSize) break;
     offset += pageSize;
   }
 
-  console.log(`[players] Migrated ${migrated} player photos to Supabase Storage.`);
+  logStep("players-photos", `Completed: migrated=${migrated}, failed=${failed}, total=${total}.`);
 }
 
 async function main() {
   if (!supabaseAdmin) {
-    console.error("Error: NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
+    logWarn("sync-assets", "NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
     process.exit(1);
   }
 
+  logStep("sync-assets", `Starting asset sync (force=${FORCE_REUPLOAD})...`);
   await syncLeagues();
   await syncCountries();
   await syncClubs();
   await syncPlayerPhotos();
-  console.log("Asset sync completed.");
+  logStep("sync-assets", "All asset sync steps completed.");
 }
 
 main().catch((err) => {
