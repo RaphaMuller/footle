@@ -4,28 +4,54 @@ export type SparqlBinding = Record<string, { value: string }>;
 
 const SPARQL_ENDPOINT = "https://query.wikidata.org/sparql";
 const USER_AGENT = "FootleDataSync/1.0 (https://github.com/footle; contact@footle.local)";
+const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
+const MAX_RETRIES = 3;
+const CLUB_CHUNK_SIZE = 10;
 
 async function runSparqlQuery(sparql: string): Promise<SparqlBinding[]> {
   const url = new URL(SPARQL_ENDPOINT);
   url.searchParams.set("query", sparql);
   url.searchParams.set("format", "json");
 
-  const res = await fetch(url, {
-    headers: {
-      Accept: "application/sparql-results+json",
-      "User-Agent": USER_AGENT
-    }
-  });
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    const res = await fetch(url, {
+      headers: {
+        Accept: "application/sparql-results+json",
+        "User-Agent": USER_AGENT
+      }
+    });
 
-  if (!res.ok) {
+    if (res.ok) {
+      const data = await res.json();
+      return data.results.bindings as SparqlBinding[];
+    }
+
+    if (RETRYABLE_STATUS.has(res.status) && attempt < MAX_RETRIES) {
+      const delayMs = 3000 * attempt;
+      console.warn(`[wikidata] ${res.status} ${res.statusText}. Retrying in ${delayMs / 1000}s (${attempt}/${MAX_RETRIES})...`);
+      await new Promise((r) => setTimeout(r, delayMs));
+      continue;
+    }
+
     throw new Error(`Wikidata SPARQL error: ${res.status} ${res.statusText}`);
   }
 
-  const data = await res.json();
-  return data.results.bindings as SparqlBinding[];
+  return [];
 }
 
 export async function fetchActiveLeagueBatch(clubsBatch: ClubSeedEntry[]): Promise<SparqlBinding[]> {
+  if (clubsBatch.length > CLUB_CHUNK_SIZE) {
+    const combined: SparqlBinding[] = [];
+    for (let i = 0; i < clubsBatch.length; i += CLUB_CHUNK_SIZE) {
+      const chunk = clubsBatch.slice(i, i + CLUB_CHUNK_SIZE);
+      const rows = await fetchActiveLeagueBatch(chunk);
+      combined.push(...rows);
+      if (i + CLUB_CHUNK_SIZE < clubsBatch.length) {
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
+    return combined;
+  }
   const valuesClause = clubsBatch
     .map((c) => `(wd:${c.qid} "${c.name}" "${c.league}" "${c.mode}")`)
     .join(" ");
