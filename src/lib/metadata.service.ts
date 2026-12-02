@@ -7,6 +7,37 @@ import {
 import { supabaseAdmin } from "./supabase/admin";
 import { supabase } from "./supabase/client";
 
+const PAGE_SIZE = 1000;
+
+async function fetchAllClubLogos(
+  dbClient: NonNullable<typeof supabaseAdmin>
+): Promise<Record<string, string>> {
+  const clubLogos: Record<string, string> = {};
+  let offset = 0;
+
+  while (true) {
+    const { data, error } = await dbClient
+      .from("clubs")
+      .select("name, logo_url")
+      .not("logo_url", "like", "data:image/svg%")
+      .order("id", { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1);
+
+    if (error || !data || data.length === 0) break;
+
+    for (const row of data) {
+      if (row.name && row.logo_url) {
+        clubLogos[normalizeAssetKey(row.name)] = row.logo_url;
+      }
+    }
+
+    if (data.length < PAGE_SIZE) break;
+    offset += PAGE_SIZE;
+  }
+
+  return clubLogos;
+}
+
 export async function getCachedAssetMetadata(): Promise<AssetMetadataMaps> {
   "use cache";
   cacheLife("hours");
@@ -17,18 +48,11 @@ export async function getCachedAssetMetadata(): Promise<AssetMetadataMaps> {
     return { clubLogos: {}, leagueLogos: {}, countries: {} };
   }
 
-  const [clubsRes, leaguesRes, countriesRes] = await Promise.all([
-    dbClient.from("clubs").select("name, logo_url"),
+  const [clubLogos, leaguesRes, countriesRes] = await Promise.all([
+    fetchAllClubLogos(dbClient),
     dbClient.from("leagues").select("name, slug, logo_url"),
     dbClient.from("countries").select("code, code3, name, flag_url")
   ]);
-
-  const clubLogos: Record<string, string> = {};
-  for (const row of clubsRes.data ?? []) {
-    if (row.name && row.logo_url) {
-      clubLogos[normalizeAssetKey(row.name)] = row.logo_url;
-    }
-  }
 
   const leagueLogos: Record<string, string> = {};
   for (const row of leaguesRes.data ?? []) {

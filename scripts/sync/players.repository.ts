@@ -2,6 +2,14 @@ import type { Player } from "../../src/lib/schemas.ts";
 import { supabaseAdmin } from "../../src/lib/supabase/admin.ts";
 import { mapPlayerToDbRow, type DbPlayerRow } from "../../src/lib/supabase/client.ts";
 import type { ComparablePlayerSnapshot } from "./diff.ts";
+import { logWarn } from "./logger.ts";
+import {
+  ensureClubCatalog,
+  ensureCountriesAndLeagues,
+  isMissingRelationalSchemaError,
+  refreshPlayersPlayable,
+  syncPlayersRelationalSlice
+} from "./relational.repository.ts";
 
 export interface ExistingPlayerMeta {
   id: number;
@@ -44,7 +52,8 @@ export async function loadExistingPlayersMap(): Promise<{
 
       const gameModes = Array.isArray(row.game_modes) ? row.game_modes : ["big-five", "all"];
       const rawTier = row.difficulty_tier;
-      const difficultyTier: 1 | 2 | 3 = rawTier === 1 || rawTier === 2 || rawTier === 3 ? rawTier : 2;
+      const difficultyTier: 1 | 2 | 3 | 4 =
+        rawTier === 1 || rawTier === 2 || rawTier === 3 || rawTier === 4 ? rawTier : 2;
 
       snapshotsById.set(numericId, {
         currentClub: String(row.current_club || ""),
@@ -97,5 +106,26 @@ export async function upsertPlayersBatch(players: Player[]): Promise<void> {
     if (error) {
       throw new Error(`Batch ${Math.floor(i / batchSize) + 1} upsert failed: ${error.message}`);
     }
+  }
+
+  try {
+    const maps = await ensureCountriesAndLeagues();
+    if (!maps) return;
+    const clubLookup = await ensureClubCatalog(maps.leagueIdByName);
+    await syncPlayersRelationalSlice(players, clubLookup, maps.countryCodeByName);
+    await refreshPlayersPlayable();
+  } catch (err: unknown) {
+    const maybeErr =
+      typeof err === "object" && err !== null
+        ? {
+            code: "code" in err && typeof err.code === "string" ? err.code : undefined,
+            message: "message" in err && typeof err.message === "string" ? err.message : undefined
+          }
+        : null;
+    if (isMissingRelationalSchemaError(maybeErr)) {
+      logWarn("relational", "Relational schema not fully applied yet; skipped relational sync.");
+      return;
+    }
+    throw err;
   }
 }

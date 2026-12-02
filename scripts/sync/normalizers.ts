@@ -35,7 +35,21 @@ const CLUB_NAME_PT: Record<string, string> = {
   "São Paulo FC": "São Paulo",
   "Sport Club Corinthians Paulista": "Corinthians",
   "Grêmio Foot-Ball Porto Alegrense": "Grêmio",
-  "Sport Club Internacional": "Internacional"
+  "Sport Club Internacional": "Internacional",
+  "Al-Nassr Football Club": "Al-Nassr",
+  "Al-Hilal Saudi FC": "Al-Hilal",
+  "Al-Ittihad Club": "Al-Ittihad",
+  "Al-Ahli Saudi FC": "Al-Ahli",
+  "Al-Ettifaq Football Club": "Al-Ettifaq",
+  "Cruzeiro Esporte Clube": "Cruzeiro",
+  "Clube Atlético Paranaense": "Athletico Paranaense",
+  "TSG 1899 Hoffenheim": "Hoffenheim",
+  "1. Fußballclub Heidenheim 1846": "Heidenheim",
+  "Udinese Calcio": "Udinese",
+  "RCD Mallorca": "Mallorca",
+  "RCD Espanyol Barcelona": "Espanyol",
+  "FC Toulouse": "Toulouse",
+  "Cagliari Calcio": "Cagliari"
 };
 
 const CONTINENT_MAP: Record<string, string> = {
@@ -69,10 +83,12 @@ const COUNTRY_NAME_PT: Record<string, string> = {
 };
 
 export function normalizeClubName(raw: string): string {
+  const mappedDirect = CLUB_NAME_PT[raw.trim()];
+  if (mappedDirect) return mappedDirect;
   const clean = raw
-    .replace(/\s+(F\.?C\.?|C\.?F\.?|A\.?F\.?C\.?|S\.?C\.?|B\.?C\.?|A\.?C\.?|F\.?K\.?)$/i, "")
+    .replace(/\s+(Football\s+Club|Esporte\s+Clube|Futebol\s+Clube|F\.?C\.?|C\.?F\.?|A\.?F\.?C\.?|S\.?C\.?|B\.?C\.?|A\.?C\.?|F\.?K\.?)$/i, "")
     .trim();
-  return CLUB_NAME_PT[raw] || CLUB_NAME_PT[clean] || clean;
+  return CLUB_NAME_PT[clean] || clean;
 }
 
 export function normalizeCountry(raw: string): { nationality: string; continent: string } {

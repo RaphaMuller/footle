@@ -6,7 +6,7 @@ export interface ComparablePlayerSnapshot {
   careerGoals: number;
   height: number;
   popularityScore: number;
-  difficultyTier: 1 | 2 | 3;
+  difficultyTier: 1 | 2 | 3 | 4;
   birthDate: string | null;
   photoUrl: string;
   pastClubs: string[];

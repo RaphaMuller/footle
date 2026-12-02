@@ -38,14 +38,14 @@ export interface DbPlayerRow {
   past_clubs: string[];
   photo_url: string;
   popularity_score?: number | null;
-  difficulty_tier?: 1 | 2 | 3 | null;
+  difficulty_tier?: 1 | 2 | 3 | 4 | null;
   is_daily_eligible?: boolean | null;
   is_icon?: boolean;
   game_modes?: string[];
   updated_at?: string;
 }
 
-function computeAgeFromBirthDate(birthDateIso?: string | null): number | null {
+export function computeAgeFromBirthDate(birthDateIso?: string | null): number | null {
   if (!birthDateIso) return null;
   const birth = new Date(birthDateIso);
   if (Number.isNaN(birth.getTime())) return null;
@@ -64,7 +64,8 @@ function computeAgeFromBirthDate(birthDateIso?: string | null): number | null {
 export function mapDbRowToPlayer(row: DbPlayerRow): Player {
   const dynamicAge = computeAgeFromBirthDate(row.birth_date);
   const rawTier = row.difficulty_tier;
-  const difficultyTier: 1 | 2 | 3 = rawTier === 1 || rawTier === 2 || rawTier === 3 ? rawTier : 2;
+  const difficultyTier: 1 | 2 | 3 | 4 =
+    rawTier === 1 || rawTier === 2 || rawTier === 3 || rawTier === 4 ? rawTier : 2;
 
   return {
     id: Number(row.id),

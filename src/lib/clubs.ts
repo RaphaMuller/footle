@@ -308,30 +308,39 @@ export const BIG_FIVE_CLUBS_SET = new Set<string>([
   "le havre", "auxerre", "aj auxerre", "angers", "saint-étienne", "saint-etienne"
 ]);
 
-/**
- * Verifica se um clube pertence à 1ª divisão das 5 Grandes Ligas
- */
-export function isBigFiveClub(clubName: string): boolean {
-  if (!clubName) return false;
-  const norm = normalizeClubName(clubName);
+const NON_MAIN_CLUB_REGEX =
+  /\b(development|academy|youth|reserves|sub-\d+|u\d\d|u-\d\d|under-\d\d|castilla|montevideo|tula|ii|iii|b)\b/i;
 
-  for (const club of BIG_FIVE_CLUBS_SET) {
-    if (normalizeClubName(club) === norm) return true;
-  }
-
-  for (const club of BIG_FIVE_CLUBS_SET) {
-    const normClub = normalizeClubName(club);
-    if (normClub.length > 5 && (norm.includes(normClub) || normClub.includes(norm))) {
-      return true;
-    }
-  }
-
-  return false;
+function stripClubAffixes(normalized: string): string {
+  return normalized
+    .replace(/^(fc|cf|afc|sc|ac|as|ssc|rcd|ud|cd|ca|ogc|rc|aj|us|acf)\s+/i, "")
+    .replace(/\s+(f\.?c\.?|c\.?f\.?|a\.?f\.?c\.?|s\.?c\.?|a\.?c\.?|b\.?c\.?)$/i, "")
+    .trim();
 }
 
-/**
- * Normaliza o nome do clube para busca (remove pontuações e excessos de espaço)
- */
+const NORMALIZED_BIG_FIVE_SET = new Set<string>(
+  Array.from(BIG_FIVE_CLUBS_SET).flatMap((club) => {
+    const norm = normalizeClubName(club);
+    return [norm, stripClubAffixes(norm)];
+  })
+);
+
+const NORMALIZED_FOTMOB_MAP = new Map<string, string>();
+for (const [key, val] of Object.entries(FOTMOB_CLUB_MAP)) {
+  const norm = normalizeClubName(key);
+  if (!NORMALIZED_FOTMOB_MAP.has(norm)) NORMALIZED_FOTMOB_MAP.set(norm, val);
+  const stripped = stripClubAffixes(norm);
+  if (stripped && !NORMALIZED_FOTMOB_MAP.has(stripped)) {
+    NORMALIZED_FOTMOB_MAP.set(stripped, val);
+  }
+}
+
+export function isBigFiveClub(clubName: string): boolean {
+  if (!clubName || NON_MAIN_CLUB_REGEX.test(clubName)) return false;
+  const norm = normalizeClubName(clubName);
+  return NORMALIZED_BIG_FIVE_SET.has(norm) || NORMALIZED_BIG_FIVE_SET.has(stripClubAffixes(norm));
+}
+
 export function normalizeClubName(name: string): string {
   if (!name) return "";
   return name
@@ -341,39 +350,17 @@ export function normalizeClubName(name: string): string {
     .trim();
 }
 
-/**
- * Resolve o URL do escudo oficial de um clube ou retorna o fallback visual
- */
 export function getClubLogo(clubName: string): string {
-  if (!clubName) return DEFAULT_CLUB_LOGO;
+  if (!clubName || NON_MAIN_CLUB_REGEX.test(clubName)) return DEFAULT_CLUB_LOGO;
 
-  let url: string | undefined = FOTMOB_CLUB_MAP[clubName.toLowerCase().trim()];
-
-  if (!url) {
-    const normalized = normalizeClubName(clubName);
-    for (const [key, val] of Object.entries(FOTMOB_CLUB_MAP)) {
-      if (normalizeClubName(key) === normalized) {
-        url = val;
-        break;
-      }
-    }
-  }
-
-  // Se não encontrar, tenta correspondência parcial
-  if (!url) {
-    const normalized = normalizeClubName(clubName);
-    for (const [key, val] of Object.entries(FOTMOB_CLUB_MAP)) {
-      const normKey = normalizeClubName(key);
-      if (normKey.length > 4 && (normalized.includes(normKey) || normKey.includes(normalized))) {
-        url = val;
-        break;
-      }
-    }
-  }
+  const norm = normalizeClubName(clubName);
+  const url =
+    FOTMOB_CLUB_MAP[clubName.toLowerCase().trim()] ??
+    NORMALIZED_FOTMOB_MAP.get(norm) ??
+    NORMALIZED_FOTMOB_MAP.get(stripClubAffixes(norm));
 
   if (!url) return DEFAULT_CLUB_LOGO;
 
-  // Garante a versão em alta resolução (_large.png - 256x256 retina) para clubes das 5 grandes ligas
   if (url.includes("images.fotmob.com") && isBigFiveClub(clubName) && !url.includes("_large")) {
     return url.replace(".png", "_large.png");
   }

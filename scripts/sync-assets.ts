@@ -4,6 +4,7 @@ import { COUNTRIES_MAP } from "../src/lib/countries.ts";
 import { LEAGUES_MAP } from "../src/lib/leagues.ts";
 import { supabaseAdmin } from "../src/lib/supabase/admin.ts";
 import { logProgress, logStep, logWarn } from "./sync/logger.ts";
+import { refreshPlayersPlayable } from "./sync/relational.repository.ts";
 
 const USER_AGENT = "FootleAssetSync/1.0 (https://github.com/footle)";
 const CACHE_CONTROL = "31536000";
@@ -199,7 +200,7 @@ async function syncPlayerPhotos(): Promise<void> {
   if (!supabaseAdmin) return;
   const pageSize = 200;
   const concurrency = 5;
-  let offset = 0;
+  let lastId = 0;
   let processed = 0;
   let migrated = 0;
   let failed = 0;
@@ -222,14 +223,17 @@ async function syncPlayerPhotos(): Promise<void> {
     let query = supabaseAdmin
       .from("players")
       .select("id, photo_url, storage_path")
+      .gt("id", lastId)
       .order("id", { ascending: true })
-      .range(offset, offset + pageSize - 1);
+      .limit(pageSize);
 
     if (!FORCE_REUPLOAD) query = query.is("storage_path", null);
 
     const { data, error } = await query;
     if (error) throw new Error(`[players-photos] Query error: ${error.message}`);
     if (!data || data.length === 0) break;
+
+    lastId = Number(data[data.length - 1].id);
 
     for (let i = 0; i < data.length; i += concurrency) {
       const chunk = data.slice(i, i + concurrency);
@@ -249,7 +253,6 @@ async function syncPlayerPhotos(): Promise<void> {
     }
 
     if (data.length < pageSize) break;
-    offset += pageSize;
   }
 
   logStep("players-photos", `Completed: migrated=${migrated}, failed=${failed}, total=${total}.`);
@@ -266,6 +269,7 @@ async function main() {
   await syncCountries();
   await syncClubs();
   await syncPlayerPhotos();
+  await refreshPlayersPlayable();
   logStep("sync-assets", "All asset sync steps completed.");
 }
 

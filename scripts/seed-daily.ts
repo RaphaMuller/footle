@@ -7,28 +7,45 @@ const DAYS_TO_SCHEDULE = 30;
 const NO_REPEAT_WINDOW_DAYS = 90;
 const PAGE_SIZE = 1000;
 
-// Pesos de sorteio (base 1000): 85% Estrela (Tier 1), 12.5% Titular (Tier 2), 2.5% Nicho (Tier 3)
-const TIER_1_THRESHOLD = 850;
-const TIER_2_THRESHOLD = 975;
+// Draw weights (base 1000): 35% Superstar (L1), 45% Known (L2), 15% Specialist (L3), 5% Catalog (L4)
+const TIER_1_THRESHOLD = 350;
+const TIER_2_THRESHOLD = 800;
+const TIER_3_THRESHOLD = 950;
+// After a hard day (L3 or L4), lock next day to L1 (35/80 = 43.8%) or L2 (45/80 = 56.2%)
+const RECOVERY_TIER_1_THRESHOLD = 438;
+
+type RarityTier = 1 | 2 | 3 | 4;
 
 interface EligiblePlayer {
   id: number;
   currentClub: string;
-  difficultyTier: 1 | 2 | 3;
+  difficultyTier: RarityTier;
 }
 
 function formatBrtDateOffset(offsetDays: number): string {
   return shiftDateString(getGameDateString(), offsetDays);
 }
 
-async function fetchEligiblePlayers(mode: string): Promise<EligiblePlayer[]> {
+function isMissingMvError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return (
+    error.code === "PGRST205" ||
+    error.code === "42P01" ||
+    Boolean(error.message?.includes("mv_players_playable"))
+  );
+}
+
+async function fetchEligiblePlayersFromTable(
+  table: "mv_players_playable" | "players",
+  mode: string
+): Promise<EligiblePlayer[]> {
   if (!supabaseAdmin) return [];
   const players: EligiblePlayer[] = [];
   let offset = 0;
 
   while (true) {
     let query = supabaseAdmin
-      .from("players")
+      .from(table)
       .select("id, current_club, difficulty_tier")
       .eq("is_daily_eligible", true)
       .order("id", { ascending: true })
@@ -37,12 +54,18 @@ async function fetchEligiblePlayers(mode: string): Promise<EligiblePlayer[]> {
     if (mode !== "all") query = query.contains("game_modes", [mode]);
 
     const { data, error } = await query;
-    if (error) throw new Error(`Failed loading players for '${mode}': ${error.message}`);
+    if (error) {
+      if (table === "mv_players_playable" && isMissingMvError(error)) {
+        return fetchEligiblePlayersFromTable("players", mode);
+      }
+      throw new Error(`Failed loading players for '${mode}': ${error.message}`);
+    }
     if (!data || data.length === 0) break;
 
     for (const row of data) {
-      const rawTier = row.difficulty_tier;
-      const tier: 1 | 2 | 3 = rawTier === 1 || rawTier === 2 || rawTier === 3 ? rawTier : 2;
+      const rawTier = Number(row.difficulty_tier);
+      const tier: RarityTier =
+        rawTier === 1 || rawTier === 2 || rawTier === 3 || rawTier === 4 ? rawTier : 2;
       players.push({
         id: Number(row.id),
         currentClub: String(row.current_club || "").toLowerCase(),
@@ -56,17 +79,26 @@ async function fetchEligiblePlayers(mode: string): Promise<EligiblePlayer[]> {
   return players;
 }
 
-function rollTargetTier(): 1 | 2 | 3 {
+async function fetchEligiblePlayers(mode: string): Promise<EligiblePlayer[]> {
+  return fetchEligiblePlayersFromTable("mv_players_playable", mode);
+}
+
+function rollTargetTier(previousTier: RarityTier | null): RarityTier {
   const roll = randomInt(0, 1000);
+  if (previousTier !== null && previousTier >= 3) {
+    return roll < RECOVERY_TIER_1_THRESHOLD ? 1 : 2;
+  }
   if (roll < TIER_1_THRESHOLD) return 1;
   if (roll < TIER_2_THRESHOLD) return 2;
-  return 3;
+  if (roll < TIER_3_THRESHOLD) return 3;
+  return 4;
 }
 
 function pickWeightedPlayer(
   allPlayers: EligiblePlayer[],
   recentIds: Set<number>,
-  lastClub: string | null
+  lastClub: string | null,
+  lastTier: RarityTier | null
 ): EligiblePlayer {
   const notRecent = allPlayers.filter((p) => !recentIds.has(p.id));
   const basePool = notRecent.length > 0 ? notRecent : allPlayers;
@@ -76,11 +108,20 @@ function pickWeightedPlayer(
     : basePool;
   const candidatePool = diffClubPool.length > 0 ? diffClubPool : basePool;
 
-  const targetTier = rollTargetTier();
+  const targetTier = rollTargetTier(lastTier);
   const tierPool = candidatePool.filter((p) => p.difficultyTier === targetTier);
-  const finalPool = tierPool.length > 0 ? tierPool : candidatePool;
+  if (tierPool.length > 0) {
+    return tierPool[randomInt(0, tierPool.length)];
+  }
 
-  return finalPool[randomInt(0, finalPool.length)];
+  if (lastTier !== null && lastTier >= 3) {
+    const safePool = candidatePool.filter((p) => p.difficultyTier <= 2);
+    if (safePool.length > 0) {
+      return safePool[randomInt(0, safePool.length)];
+    }
+  }
+
+  return candidatePool[randomInt(0, candidatePool.length)];
 }
 
 async function seedModeChallenges(mode: string): Promise<number> {
@@ -93,6 +134,7 @@ async function seedModeChallenges(mode: string): Promise<number> {
   }
 
   const clubById = new Map(eligiblePlayers.map((p) => [p.id, p.currentClub]));
+  const tierById = new Map(eligiblePlayers.map((p) => [p.id, p.difficultyTier]));
   const pastStart = formatBrtDateOffset(-NO_REPEAT_WINDOW_DAYS);
   const futureDates = Array.from({ length: DAYS_TO_SCHEDULE }, (_, idx) => formatBrtDateOffset(idx));
 
@@ -107,8 +149,9 @@ async function seedModeChallenges(mode: string): Promise<number> {
 
   const scheduledDates = new Set((existingRows ?? []).map((r) => String(r.match_date)));
   const recentWindow = (existingRows ?? []).map((r) => Number(r.player_id));
-  let lastClub: string | null =
-    recentWindow.length > 0 ? (clubById.get(recentWindow[recentWindow.length - 1]) ?? null) : null;
+  const lastScheduledId = recentWindow.length > 0 ? recentWindow[recentWindow.length - 1] : null;
+  let lastClub: string | null = lastScheduledId !== null ? (clubById.get(lastScheduledId) ?? null) : null;
+  let lastTier: RarityTier | null = lastScheduledId !== null ? (tierById.get(lastScheduledId) ?? null) : null;
 
   const rowsToInsert: Array<{ match_date: string; game_mode_slug: string; player_id: number }> = [];
 
@@ -116,7 +159,7 @@ async function seedModeChallenges(mode: string): Promise<number> {
     if (scheduledDates.has(dateStr)) continue;
 
     const recentSet = new Set(recentWindow.slice(-NO_REPEAT_WINDOW_DAYS));
-    const chosen = pickWeightedPlayer(eligiblePlayers, recentSet, lastClub);
+    const chosen = pickWeightedPlayer(eligiblePlayers, recentSet, lastClub, lastTier);
 
     const validated = DailyChallengeSchema.parse({
       matchDate: dateStr,
@@ -131,6 +174,7 @@ async function seedModeChallenges(mode: string): Promise<number> {
     });
     recentWindow.push(chosen.id);
     lastClub = chosen.currentClub;
+    lastTier = chosen.difficultyTier;
   }
 
   if (rowsToInsert.length === 0) {

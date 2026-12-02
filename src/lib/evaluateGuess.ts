@@ -1,4 +1,4 @@
-import { DEFAULT_CLUB_LOGO, isBigFiveClub } from "./clubs";
+import { DEFAULT_CLUB_LOGO, getClubLogo, isBigFiveClub } from "./clubs";
 import { normalizeAssetKey, type AssetMetadataMaps } from "./assets";
 import type { CategoryFeedback, GuessEvaluation, Player } from "./schemas";
 
@@ -8,7 +8,9 @@ const HEIGHT_PARTIAL_MARGIN = 3;
 
 function resolveClubLogoFromMetadata(clubName: string, metadata?: AssetMetadataMaps): string {
   const key = normalizeAssetKey(clubName);
-  return metadata?.clubLogos[key] || DEFAULT_CLUB_LOGO;
+  const direct = metadata?.clubLogos[key];
+  if (direct && !direct.startsWith("data:image/svg")) return direct;
+  return getClubLogo(clubName) || DEFAULT_CLUB_LOGO;
 }
 
 function resolveLeagueLogoFromMetadata(
@@ -59,19 +61,30 @@ function evaluateClubs(
     new Set([...(target.pastClubs || []), target.currentClub].filter(Boolean))
   );
 
+  const hasExactCurrentClub =
+    Boolean(guessed.currentClubId && target.currentClubId)
+      ? guessed.currentClubId === target.currentClubId
+      : guessed.currentClub.toLowerCase() === target.currentClub.toLowerCase();
+
   const clubItems = displayClubs.map((club) => ({
     name: club,
     url: resolveClubLogoFromMetadata(club, metadata),
-    isExact: club.toLowerCase() === target.currentClub.toLowerCase(),
+    isExact:
+      (hasExactCurrentClub && club.toLowerCase() === guessed.currentClub.toLowerCase()) ||
+      club.toLowerCase() === target.currentClub.toLowerCase(),
     isMatch: allTargetClubs.some((tClub) => tClub.toLowerCase() === club.toLowerCase())
   }));
 
-  const hasExactCurrentClub = guessed.currentClub.toLowerCase() === target.currentClub.toLowerCase();
   if (hasExactCurrentClub) {
     return { value: displayClubs, icons: clubIcons, clubItems, status: "CORRECT" };
   }
 
-  const hasRelatedClub = clubItems.some((item) => item.isMatch || item.isExact);
+  const targetClubIdSet = new Set(target.clubHistoryIds ?? []);
+  if (target.currentClubId) targetClubIdSet.add(target.currentClubId);
+  const hasIdOverlap =
+    targetClubIdSet.size > 0 &&
+    (guessed.clubHistoryIds ?? []).some((id) => targetClubIdSet.has(id));
+  const hasRelatedClub = hasIdOverlap || clubItems.some((item) => item.isMatch || item.isExact);
   if (hasRelatedClub) {
     return { value: displayClubs, icons: clubIcons, clubItems, status: "PARTIAL" };
   }

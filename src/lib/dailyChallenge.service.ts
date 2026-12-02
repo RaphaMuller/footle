@@ -1,8 +1,8 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { getGameDateString } from "./gameDate";
-import { getModePlayers } from "./players.service";
+import { getModePlayers, getPlayerById } from "./players.service";
 import { supabaseAdmin } from "./supabase/admin";
-import { mapDbRowToPlayer, supabase, type DbPlayerRow } from "./supabase/client";
+import { supabase } from "./supabase/client";
 import type { Player } from "./schemas";
 
 export function getTodayDateString(): string {
@@ -35,13 +35,14 @@ export async function getDailyPlayer(
   try {
     const { data: challenge } = await dbClient
       .from("daily_challenges")
-      .select("player_id, players (*)")
+      .select("player_id")
       .eq("match_date", dateStr)
       .eq("game_mode_slug", mode)
-      .maybeSingle<{ player_id: number; players: DbPlayerRow }>();
+      .maybeSingle<{ player_id: number }>();
 
-    if (challenge?.players) {
-      return mapDbRowToPlayer(challenge.players);
+    if (challenge?.player_id) {
+      const player = await getPlayerById(Number(challenge.player_id));
+      if (player) return player;
     }
   } catch (err) {
     console.warn("Failed reading daily_challenges:", err);
@@ -53,10 +54,9 @@ export async function getDailyPlayer(
   }
 
   const eligible = modePlayers.filter((p) => p.isDailyEligible !== false);
-  const tier1 = eligible.filter((p) => p.difficultyTier === 1);
   const tier12 = eligible.filter((p) => p.difficultyTier === 1 || p.difficultyTier === 2);
   const fallbackPool =
-    tier1.length > 0 ? tier1 : tier12.length > 0 ? tier12 : eligible.length > 0 ? eligible : modePlayers;
+    tier12.length > 0 ? tier12 : eligible.length > 0 ? eligible : modePlayers;
 
   const selected = fallbackPool[computeDeterministicIndex(dateStr, mode, fallbackPool.length)];
 
